@@ -86,11 +86,15 @@ Unofficial access to the {_BANNER.name} ({_SITE}) {_BANNER.kind} website, on the
 - Checkout and payment are not supported: the user completes the order on {_SITE}.
 """
 
-READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=True)
-WRITE = ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=True)
+# All four hints are set explicitly on every tool (some clients and directories reject a missing one).
+# open_world: every tool talks to the banner's website.
+READ_ONLY = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=True)
+# Adds to what is there (add_to_cart increments the quantity on each call).
+WRITE = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=True)
 IDEMPOTENT_WRITE = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True,
                                    open_world_hint=True)
-DESTRUCTIVE = ToolAnnotations(read_only_hint=False, destructive_hint=True, open_world_hint=True)
+# Removes or replaces something (cart lines, favorites, a booked timeslot). Repeating the call changes nothing more.
+DESTRUCTIVE = ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=True, open_world_hint=True)
 
 mcp = MCPServer(_BANNER.key, title=f"{_BANNER.name} (unofficial)", instructions=INSTRUCTIONS)
 
@@ -326,7 +330,7 @@ async def get_timeslots(store_id: StoreId, postal_code: PostalCode, language: La
         raise ToolError(str(e)) from e
 
 
-@mcp.tool(annotations=IDEMPOTENT_WRITE)
+@mcp.tool(annotations=DESTRUCTIVE)
 async def set_pickup_store(store_id: StoreId, postal_code: PostalCode) -> SetStoreResult:
     """Choose the pickup store for the user's cart, without booking a timeslot.
 
@@ -341,7 +345,7 @@ async def set_pickup_store(store_id: StoreId, postal_code: PostalCode) -> SetSto
 
 if _BANNER.pickup_timeslots:
 
-    @mcp.tool(annotations=WRITE)
+    @mcp.tool(annotations=DESTRUCTIVE)
     async def book_timeslot(
         store_id: StoreId,
         postal_code: PostalCode,
