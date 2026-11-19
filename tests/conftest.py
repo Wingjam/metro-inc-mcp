@@ -1,7 +1,7 @@
 """Offline parser tests.
 
 Search, autocomplete and service panel fixtures are anonymous superc.ca pages captured on
-2026-11-08, trimmed and stripped of ad / analytics ids. The cart fixtures are synthetic
+2026-11-08, trimmed and stripped of ad / analytics ids. The cart and order fixtures are synthetic
 (hand-made with the same markup as the site), so no real account data is stored.
 """
 

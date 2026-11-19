@@ -25,6 +25,8 @@ class SitePaths:
     cart: str
     service: str  # prefix of the service-and-timeslot endpoints
     favorites: str  # prefix of the favorites endpoints (`var cartStarterUrl` on every page)
+    purchases: str  # "Mes achats rapides" product grid (search markup), filtered to past purchases
+    orders: str  # "Mes commandes en ligne" list; one order at f"{orders}/details/<order number>"
     # Where the favorites list is read. Grocery banners: the `getFavorites` fragment. Jean Coutu has no such
     # endpoint (404), only the account page.
     favorites_list: str = ""
@@ -59,31 +61,35 @@ class BannerConfig:
         return language if language in self.paths else self.primary_language  # type: ignore[return-value]
 
 
-def _french_english(search_fr: str, search_en: str) -> dict[str, SitePaths]:
+def _french_english(search_fr: str, search_en: str, purchases_fr: str, purchases_en: str) -> dict[str, SitePaths]:
     return {
         "fr": SitePaths(search=search_fr, search_page=f"{search_fr}-page-{{page}}",
                         autocomplete="/autocompleteSearchProducts", cart="/mon-panier",
-                        service="/service-and-timeslot", favorites="/cart-starter"),
+                        service="/service-and-timeslot", favorites="/cart-starter",
+                        purchases=purchases_fr, orders="/mon-compte/mes-commandes"),
         "en": SitePaths(search=search_en, search_page=f"{search_en}-page-{{page}}",
                         autocomplete="/en/autocompleteSearchProducts", cart="/en/my-cart",
-                        service="/en/service-and-timeslot", favorites="/en/cart-starter"),
+                        service="/en/service-and-timeslot", favorites="/en/cart-starter",
+                        purchases=purchases_en, orders="/en/my-account/my-orders"),
     }
 
 
 BANNERS = {
     "superc": BannerConfig(
         key="superc", name="Super C", base_url="https://www.superc.ca",
-        paths=_french_english("/recherche", "/en/search"),
+        paths=_french_english("/recherche", "/en/search", "/mes-achats", "/en/my-purchases"),
     ),
     "metro": BannerConfig(
         key="metro", name="Metro", base_url="https://www.metro.ca",
-        paths=_french_english("/epicerie-en-ligne/recherche", "/en/online-grocery/search"),
+        paths=_french_english("/epicerie-en-ligne/recherche", "/en/online-grocery/search",
+                              "/epicerie-en-ligne/mes-achats", "/en/online-grocery/my-purchases"),
     ),
     "foodbasics": BannerConfig(
         key="foodbasics", name="Food Basics", base_url="https://www.foodbasics.ca",
         paths={"en": SitePaths(search="/search", search_page="/search-page-{page}",
                                autocomplete="/autocompleteSearchProducts", cart="/my-cart",
-                               service="/service-and-timeslot", favorites="/cart-starter")},
+                               service="/service-and-timeslot", favorites="/cart-starter",
+                               purchases="/my-purchases", orders="/my-account/my-orders")},
     ),
     "jeancoutu": BannerConfig(
         key="jeancoutu", name="Jean Coutu", base_url="https://www.jeancoutu.com",
@@ -91,10 +97,12 @@ BANNERS = {
             "fr": SitePaths(search="/magasiner/recherche", search_page="/magasiner/recherche-page-{page}",
                             autocomplete="/magasiner/autocompleteSearchProducts", cart="/magasiner/mon-panier",
                             service="/magasiner/service-and-timeslot", favorites="/magasiner/cart-starter",
+                            purchases="/magasiner/mes-achats", orders="/magasiner/mon-compte/mes-commandes",
                             favorites_list="/magasiner/mon-compte/mes-favoris"),
             "en": SitePaths(search="/en/shop/search", search_page="/en/shop/search-page-{page}",
                             autocomplete="/en/shop/autocompleteSearchProducts", cart="/en/shop/my-cart",
                             service="/en/shop/service-and-timeslot", favorites="/en/shop/cart-starter",
+                            purchases="/en/shop/my-purchases", orders="/en/shop/my-account/my-orders",
                             favorites_list="/en/shop/my-account/my-favourites"),
         },
         login_path="/magasiner/b2c-login",

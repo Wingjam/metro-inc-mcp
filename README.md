@@ -1,8 +1,8 @@
 # metro-inc-mcp
 
-Unofficial [MCP](https://modelcontextprotocol.io) server for the online stores of [Metro inc.](https://corpo.metro.ca) banners: the grocery sites [Super C](https://www.superc.ca), [Metro](https://www.metro.ca) and [Food Basics](https://www.foodbasics.ca), and the pharmacy [Jean Coutu](https://www.jeancoutu.com). It lets an AI assistant search products, manage your cart and favorites, choose a pickup store and book a pickup timeslot, in French or English.
+Unofficial [MCP](https://modelcontextprotocol.io) server for the online stores of [Metro inc.](https://corpo.metro.ca) banners: the grocery sites [Super C](https://www.superc.ca), [Metro](https://www.metro.ca) and [Food Basics](https://www.foodbasics.ca), and the pharmacy [Jean Coutu](https://www.jeancoutu.com). It lets an AI assistant search products, manage your cart and favorites, look at your past online orders, choose a pickup store and book a pickup timeslot, in French or English.
 
-**En français :** serveur MCP non officiel pour l'épicerie en ligne de Super C, Metro et Food Basics, et la pharmacie Jean Coutu. Il permet à un assistant IA (Claude, Kiro, etc.) de chercher des produits et leurs prix, de remplir votre panier, de gérer vos favoris, de choisir votre magasin de cueillette et de réserver une plage horaire. Vous terminez la commande et le paiement sur le site.
+**En français :** serveur MCP non officiel pour l'épicerie en ligne de Super C, Metro et Food Basics, et la pharmacie Jean Coutu. Il permet à un assistant IA (Claude, Kiro, etc.) de chercher des produits et leurs prix, de remplir votre panier, de gérer vos favoris, de consulter vos commandes passées, de choisir votre magasin de cueillette et de réserver une plage horaire. Vous terminez la commande et le paiement sur le site.
 
 > **Unofficial.** Not affiliated with, endorsed by or supported by METRO inc. or any of its banners. It uses the websites' undocumented endpoints, which can change at any time. Personal use only; keep request volume low. Checkout and payment are not supported: you finish the order on the website.
 
@@ -33,6 +33,9 @@ The same Moi ID login works for all of them; each banner has its own cart. Brune
 | `view_favorites` | the account's saved favorites ("Mes favoris"), with prices and saved quantities | yes |
 | `add_to_favorites` | save one or more products to the favorites | yes |
 | `remove_from_favorites` | remove a product from the favorites | yes |
+| `view_purchased_products` | products bought in past online orders ("Mes achats précédents"), with today's prices | yes |
+| `list_orders` | past online orders: number, day, store, total, status (most recent 20) | yes |
+| `view_order` | one order's lines: quantity, price charged, unavailable products, real weights; `reorder_items` for `add_to_cart` | yes |
 | `find_stores` | pickup stores near a postal code | no |
 | `get_timeslots` | pickup days and timeslots of a store (read only) | no |
 | `set_pickup_store` | choose the cart's pickup store; also removes a booked timeslot | yes |
@@ -42,7 +45,7 @@ Read tools take an optional `language` (`fr` or `en`). French and English use se
 
 The sites keep several copies of the favorites list that are not always in sync: after a change, some reads still show the old list (seen for more than a day on removed favorites). The list on the website itself was correct.
 
-Not supported yet: home delivery, coupons, purchase history.
+Not supported yet: home delivery, coupons.
 
 ## Run
 

@@ -117,6 +117,64 @@ class FavoritesChange(BaseModel):
     note: str
 
 
+class PurchasedProducts(BaseModel):
+    language: str
+    page: int
+    total: int | None = Field(None, description="Number of distinct products bought online on this banner")
+    products: list[Product] = Field(description="Products from past online orders, with today's prices")
+
+
+class OrderSummary(BaseModel):
+    order_number: str = Field(description="Pass it to view_order")
+    date: str | None = Field(None, description="Pickup or delivery day as displayed, e.g. 'Samedi 14 novembre 2026'")
+    service: str | None = Field(None, description="As displayed, e.g. 'Cueillette' / 'Pickup'")
+    store_name: str | None = None
+    total: Decimal | None = Field(None, description="Order total in CAD")
+    status: str | None = Field(None, description="As displayed, e.g. 'Complété' / 'Complete'")
+
+
+class OrderList(BaseModel):
+    language: str
+    orders: list[OrderSummary] = Field(description="Online orders, most recent first (the site's first page, "
+                                                   "up to 20)")
+
+
+class OrderLine(BaseModel):
+    code: str = Field(description="Product code, usable with add_to_cart")
+    name: str = Field(description="Name as displayed on the order, with the format, e.g. 'Bœuf haché, Format "
+                                  "économique'")
+    brand: str | None = None
+    size: str | None = Field(None, description="Package size, or the average tray weight for products sold by weight")
+    quantity: int = Field(description="Quantity ordered (units, or trays for products sold by weight)")
+    price: Decimal | None = Field(None, description="Price per unit (or per tray, approximate) when ordered")
+    line_total: Decimal | None = Field(None, description="Amount charged for this line, from the real weight for "
+                                                         "products sold by weight; 0 when not available")
+    available: bool = Field(True, description="False: the store did not have it; it was not charged")
+    is_weighted: bool = False
+    weight: str | None = Field(None, description="Real weight picked, for products sold by weight, e.g. '1782 g'")
+    note: str | None = Field(None, description="Note from the site on this line, e.g. 'Produit non disponible'")
+    category: str | None = None
+
+
+class Order(BaseModel):
+    order_number: str
+    language: str
+    status: str | None = None
+    ordered_on: str | None = Field(None, description="Day the order was placed, as displayed")
+    service: str | None = Field(None, description="As displayed, e.g. 'Cueillette en magasin'")
+    store_name: str | None = None
+    store_address: str | None = None
+    timeslot: str | None = Field(None, description="Pickup or delivery timeslot as displayed, e.g. 'Samedi 14 nov., "
+                                                   "13h - 14h'")
+    lines: list[OrderLine] = Field(description="One line per ordered unit for products sold by weight (one per tray)")
+    subtotal: Decimal | None = None
+    total: Decimal | None = Field(None, description="Final total charged")
+    price_lines: list[PriceLine] = Field(default_factory=list, description="Summary lines (subtotal, fees, taxes)")
+    reorder_items: list[CartItem] = Field(
+        default_factory=list, description="Every ordered product with its total ordered quantity (unavailable ones "
+                                          "included): pass it to add_to_cart to order the same products again")
+
+
 class ClearCartResult(BaseModel):
     removed: list[CartItem] = Field(description="What was in the cart: pass it to add_to_cart to put it back")
     removed_names: dict[str, str] = Field(default_factory=dict, description="Product name by code, for the user")

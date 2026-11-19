@@ -73,23 +73,21 @@ def parse_csrf(html: str) -> dict[str, str]:
     return {(header.attributes.get("content") if header else None) or "X-CSRF-TOKEN": value}
 
 
-def parse_cart_page(html: str, language: str = "fr") -> Cart:
-    tree = LexborHTMLParser(html)
-    lines: dict[int, CartLine] = {}
-    for card in tree.css(".product-card[data-cart-entry]"):
-        line = parse_line(card)
-        lines.setdefault(line.entry_number, line)  # entries can be repeated for other layouts
-
-    summary: dict = {}
+def parse_summary(html: str, required: bool) -> dict:
+    """`var checkoutCartSummary = {...};` (cart page and order details page), {} when absent and not required."""
     m = _SUMMARY.search(html)
     if m:
         try:
-            summary = json.loads(m.group(1))
+            return json.loads(m.group(1))
         except json.JSONDecodeError as e:
             raise SiteChanged("cart summary JSON") from e
-    elif lines:
+    if required:
         raise SiteChanged("cart summary (checkoutCartSummary) not found")
+    return {}
 
+
+def summary_totals(summary: dict) -> tuple[list[PriceLine], Decimal | None, Decimal | None]:
+    """Price lines, subtotal and total from a checkoutCartSummary."""
     price_lines = [
         PriceLine(description=clean_text(p.get("description")) or "", amount=_amount(p),
                   text=clean_text(p.get("formattedPrice")))
@@ -100,12 +98,24 @@ def parse_cart_page(html: str, language: str = "fr") -> Cart:
     if subtotal is None and price_lines:
         subtotal = price_lines[0].amount  # first line is the subtotal in both languages
     big = summary.get("bigTotalPriceLine") or summary.get("totalPriceLine") or {}
+    return price_lines, subtotal, _amount(big)
+
+
+def parse_cart_page(html: str, language: str = "fr") -> Cart:
+    tree = LexborHTMLParser(html)
+    lines: dict[int, CartLine] = {}
+    for card in tree.css(".product-card[data-cart-entry]"):
+        line = parse_line(card)
+        lines.setdefault(line.entry_number, line)  # entries can be repeated for other layouts
+
+    summary = parse_summary(html, required=bool(lines))
+    price_lines, subtotal, total = summary_totals(summary)
     return Cart(
         language=language,
         item_count=summary.get("cartNbItems", sum(line.quantity for line in lines.values())),
         lines=[lines[k] for k in sorted(lines)],
         subtotal=subtotal,
-        estimated_total=_amount(big),
+        estimated_total=total,
         price_lines=price_lines,
         minimum_order_reached=summary.get("minimumOrderAmountExceeded"),
     )

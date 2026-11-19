@@ -18,6 +18,7 @@ from .client import GroceryClient
 from .config import Language, Settings
 from .errors import GroceryError
 from .favorites import FavoritesService
+from .history import HistoryService
 from .models import (
     AddToCartResult,
     BookTimeslotResult,
@@ -26,6 +27,9 @@ from .models import (
     ClearCartResult,
     FavoriteList,
     FavoritesChange,
+    Order,
+    OrderList,
+    PurchasedProducts,
     QuickSearchResult,
     RemoveResult,
     SearchResult,
@@ -72,6 +76,9 @@ Unofficial access to the {_BANNER.name} ({_SITE}) {_BANNER.kind} website, on the
 - Cart tools use product codes from search results. add_to_cart takes several products at once.
 - clear_cart empties the whole cart in one call: confirm with the user first. It returns what was removed.
 - view_favorites lists the user's saved products; add their codes to the cart with add_to_cart.
+- Purchase history (online orders on this banner only, not in-store purchases): view_purchased_products for
+  "what I usually buy", list_orders then view_order for one order (real weights, unavailable products,
+  `reorder_items` to pass to add_to_cart).
 - Products sold by weight (is_weighted / approximate) are added by count (units or trays); the price is an estimate.
 - view_cart shows the pickup store. If an add fails because no store is chosen, use find_stores then
   set_pickup_store (ask the user first: it changes the store for the whole cart, which can change prices).
@@ -93,6 +100,7 @@ class _State:
     auth: AuthManager | None = None
     cart: CartService | None = None
     favorites: FavoritesService | None = None
+    history: HistoryService | None = None
     service: ServiceContextService | None = None
 
 
@@ -119,6 +127,12 @@ def get_favorites() -> FavoritesService:
     if _State.favorites is None:
         _State.favorites = FavoritesService(get_client(), _auth())
     return _State.favorites
+
+
+def get_history() -> HistoryService:
+    if _State.history is None:
+        _State.history = HistoryService(get_client(), _auth())
+    return _State.history
 
 
 def get_service() -> ServiceContextService:
@@ -248,6 +262,48 @@ async def remove_from_favorites(product_code: ProductCode) -> FavoritesChange:
     """Remove a product from the user's favorites list."""
     try:
         return await get_favorites().remove(product_code)
+    except GroceryError as e:
+        raise ToolError(str(e)) from e
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def view_purchased_products(
+    page: Annotated[int, Field(ge=1, le=50, description="Result page, about 42 products per page")] = 1,
+    language: Lang = None,
+) -> PurchasedProducts:
+    """Products the user bought in past online orders on this banner ("Mes achats précédents"), with today's prices.
+
+    In-store purchases are not included. To buy them again, pass their codes to add_to_cart.
+    """
+    try:
+        return await get_history().purchased_products(page, language)
+    except GroceryError as e:
+        raise ToolError(str(e)) from e
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def list_orders(language: Lang = None) -> OrderList:
+    """The user's online orders on this banner, most recent first (up to 20): number, day, store, total, status."""
+    try:
+        return await get_history().list_orders(language)
+    except GroceryError as e:
+        raise ToolError(str(e)) from e
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def view_order(
+    order_number: Annotated[str, Field(description="order_number from list_orders, e.g. '09364128'")],
+    language: Lang = None,
+) -> Order:
+    """Details of one past online order: lines with ordered quantity and price, amount charged, products the store
+    did not have, real weights of products sold by weight, store, timeslot and totals.
+
+    `reorder_items` lists every ordered product with its quantity: pass it to add_to_cart to order the same
+    products again (it adds to the current cart and uses today's prices). Unavailable products are included:
+    drop them if the user does not want them.
+    """
+    try:
+        return await get_history().view_order(order_number, language)
     except GroceryError as e:
         raise ToolError(str(e)) from e
 

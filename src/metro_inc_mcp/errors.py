@@ -81,3 +81,4 @@ class CaptchaRequired(GroceryError):
 class UpstreamError(GroceryError):
     def __init__(self, status: int, path: str) -> None:
         super().__init__(f"The website returned HTTP {status} for {path}.")
+        self.status = status

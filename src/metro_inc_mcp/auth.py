@@ -128,6 +128,20 @@ class AuthManager:
             if not self._authenticated:
                 await self._login()
 
+    async def get_account_page(self, path: str, params: dict[str, str] | None = None) -> str:
+        """GET a page that only makes sense logged in (account pages). Logs in again once when the server
+        session expired (`var isAuthenticated = false;`), then raises AuthExpired."""
+        await self.ensure_logged_in()
+        html = await self.client.get_text(path, params=params)
+        if page_is_authenticated(html) is False:
+            log.info("session expired, logging in again")
+            self.mark_logged_out()
+            await self.ensure_logged_in()
+            html = await self.client.get_text(path, params=params)
+            if page_is_authenticated(html) is False:
+                raise AuthExpired()
+        return html
+
     async def _login(self) -> None:
         self._load()
         jar = self.client.session.cookies
