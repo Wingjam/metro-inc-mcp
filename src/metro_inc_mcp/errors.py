@@ -14,11 +14,19 @@ class RateLimited(GroceryError):
 
 
 class CloudflareBlocked(GroceryError):
-    def __init__(self, site: str) -> None:
-        super().__init__(
-            f"{site} returned a Cloudflare challenge. The browser impersonation no longer passes; "
-            "try another METRO_IMPERSONATE value (e.g. 'safari') or update curl_cffi."
-        )
+    def __init__(self, site: str, network_banned: bool | None = None) -> None:
+        if network_banned:
+            message = (
+                f"Cloudflare blocks {site} from this network (error 1005), most likely a VPN. "
+                "Ask the user to disconnect the VPN and retry. Nothing was changed."
+            )
+        else:
+            message = (
+                f"{site} returned a Cloudflare challenge. Nothing was changed. Ask the user to disconnect any VPN "
+                "and retry; otherwise set METRO_IMPERSONATE (i.e. 'safari') or update curl_cffi."
+            )
+        super().__init__(message)
+        self.network_banned = network_banned
 
 
 class SiteMaintenance(GroceryError):

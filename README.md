@@ -120,6 +120,8 @@ Example MCP client config for a clone, one entry per banner:
 | `METRO_IMPERSONATE` | `chrome` | `curl_cffi` browser impersonation target |
 | `METRO_LOG_LEVEL` | `WARNING` | logs go to stderr |
 
+**Cloudflare challenge:** the sites challenge requests from VPN and datacenter networks (product images also fail to load in the browser). When a tool reports a Cloudflare challenge, the server checks Metro's image host once and says whether your network is banned. Disconnect the VPN first; change `METRO_IMPERSONATE` (i.e. `safari`) only if the challenge persists on your home connection.
+
 ## Logging in
 
 The sites use Moi ID (Azure AD B2C) with a captcha, so the server never types your password. The Moi ID session ends after about 30 to 45 minutes without use, so expect to log in again when you come back to it.

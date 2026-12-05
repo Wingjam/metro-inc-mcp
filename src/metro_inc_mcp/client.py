@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import time
 from typing import Any
 from urllib.parse import urlparse
@@ -22,11 +23,19 @@ AJAX_HEADERS = {
 }
 RETRY_DELAYS_429 = (30.0, 60.0)
 CACHE_TTL = 300.0
+# Image host shared by all banners: answers Cloudflare error 1005 (network banned) to VPN IPs.
+NETWORK_BAN_PROBE_URL = "https://product-images.metro.ca/"
+_NETWORK_BAN = re.compile(r"error code: 1005|Error</span>\s*<span>1005</span>")
 
 
 def is_maintenance_url(url: str) -> bool:
     """During maintenance every path answers 302 to http://maintenance.metro.ca/ (seen on metro.ca 2026-11-09)."""
     return (urlparse(url).hostname or "").startswith("maintenance.")
+
+
+def is_network_ban(status: int, body: str) -> bool:
+    """Cloudflare error 1005, as text (curl) or HTML page (browsers)."""
+    return status == 403 and _NETWORK_BAN.search(body) is not None
 
 
 class GroceryClient:
@@ -72,10 +81,23 @@ class GroceryClient:
                 log.warning("429 on %s, retrying in %ss", path, RETRY_DELAYS_429[attempt])
                 await asyncio.sleep(RETRY_DELAYS_429[attempt])
         if resp.headers.get("cf-mitigated") == "challenge":
-            raise CloudflareBlocked(self.site)
+            raise CloudflareBlocked(self.site, network_banned=await self._network_banned())
+        if is_network_ban(resp.status_code, resp.text):
+            raise CloudflareBlocked(self.site, network_banned=True)
         if is_maintenance_url(str(resp.url)) or is_maintenance_url(resp.headers.get("location") or ""):
             raise SiteMaintenance(self.site)
         return resp
+
+    async def _network_banned(self) -> bool | None:
+        """Tells a banned network (VPN) from a fingerprint problem. None if the probe fails."""
+        try:
+            resp = await self.session.get(NETWORK_BAN_PROBE_URL, timeout=10)
+        except RequestException as e:
+            log.warning("network ban probe failed: %s", type(e).__name__)
+            return None
+        banned = is_network_ban(resp.status_code, resp.text)
+        log.info("network ban probe: HTTP %s, banned=%s", resp.status_code, banned)
+        return banned
 
     async def get_text(self, path: str, *, params: dict[str, str] | None = None, cache: bool = False,
                        ajax: bool = False) -> str:
